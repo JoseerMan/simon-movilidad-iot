@@ -48,7 +48,7 @@ const STATUS_COLORS = {
 
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/liberty',
+  style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
   center: [-74.0721, 4.7109],
   zoom: 12,
   attributionControl: false,
@@ -182,6 +182,9 @@ export default function FleetMapView({ vehicles, selectedVehicleId, height = 220
         originWhitelist={['*']}
         onLoadEnd={handleLoadEnd}
         setSupportMultipleWindows={false}
+        mixedContentMode="always"
+        allowUniversalAccessFromFileURLs
+        allowFileAccess
       />
     </View>
   );

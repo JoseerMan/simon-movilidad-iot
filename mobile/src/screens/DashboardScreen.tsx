@@ -181,8 +181,10 @@ export default function DashboardScreen({ route, navigation }: Props) {
       .then((list: VehicleMeta[]) => {
         vehicleMetaRef.current = new Map(list.map((v) => [v.id, v]));
         if (!isMounted.current) return;
+        // Enriquecer el state con la metadata recién obtenida, sin importar
+        // si ya había vehículos o no — cubre el caso en que el WS llegó primero
+        // y creó entries con name = uuid antes de que el fetch resolviera.
         setVehicles((prev) => {
-          if (prev.size === 0) return prev;
           const updated = new Map(prev);
           for (const [id, state] of updated) {
             const meta = vehicleMetaRef.current.get(id);
