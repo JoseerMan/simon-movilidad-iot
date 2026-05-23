@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simón Movilidad — Ingesta de datos</title>
+  <style>
+    :root {
+      --bg:       #0F1117;
+      --surface:  #1A1D27;
+      --elevated: #242736;
+      --border:   #2E3147;
+      --text:     #F0F2FF;
+      --muted:    #8B90A8;
+      --disabled: #4A4F6A;
+      --ok:       #22C55E;
+      --warn:     #F59E0B;
+      --crit:     #EF4444;
+      --accent:   #6366F1;
+      --accent-h: #4F46E5;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+    .app { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    /* ── Header ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: rgba(99,102,241,.15); border: 1px solid rgba(99,102,241,.4);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 600; font-size: 13px; color: var(--accent);
+    }
+    .brand-name  { font-size: 16px; font-weight: 600; }
+    .brand-sub   { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .health      { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .health-dot  { width: 8px; height: 8px; border-radius: 9999px; background: var(--disabled); transition: background .3s; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 500; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .6px;
+    }
+
+    /* ── Form ── */
+    .row   { display: grid; gap: 10px; }
+    .col2  { grid-template-columns: 1fr 1fr; }
+    .col3  { grid-template-columns: 1fr 1fr 1fr; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    label  { font-size: 11px; font-weight: 500; color: var(--muted); }
+    input, select {
+      background: var(--elevated); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px;
+      font-size: 13px; color: var(--text); outline: none; width: 100%;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--disabled); }
+    select option { background: var(--elevated); }
+
+    /* ── Vehicle checkboxes ── */
+    .vehicle-grid {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .vehicle-check {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--elevated); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; cursor: pointer;
+      transition: border-color .15s;
+    }
+    .vehicle-check:hover { border-color: rgba(99,102,241,.4); }
+    .vehicle-check.checked { border-color: rgba(99,102,241,.6); background: rgba(99,102,241,.07); }
+    .vehicle-check input[type=checkbox] {
+      width: 15px; height: 15px; flex-shrink: 0; cursor: pointer; accent-color: var(--accent);
+    }
+    .vehicle-check-name { font-size: 13px; font-weight: 500; flex: 1; }
+    .vehicle-check-sub  { font-size: 11px; color: var(--muted); }
+    .check-actions { display: flex; gap: 8px; }
+    .check-count { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Buttons ── */
+    .btn {
+      border: none; border-radius: 8px; padding: 9px 18px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: all .15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary  { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-h); }
+    .btn-ghost    { background: var(--elevated); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover:not(:disabled)   { border-color: rgba(99,102,241,.5); }
+    .btn-sm { padding: 5px 12px; font-size: 12px; border-radius: 6px; }
+
+    /* ── Preset pills ── */
+    .presets { display: flex; gap: 8px; }
+    .pill {
+      flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid;
+      font-size: 12px; font-weight: 500; cursor: pointer; background: transparent; transition: background .15s;
+    }
+    .pill-ok   { color: var(--ok);   border-color: rgba(34,197,94,.3);  }
+    .pill-ok:hover   { background: rgba(34,197,94,.1);  }
+    .pill-warn { color: var(--warn); border-color: rgba(245,158,11,.3); }
+    .pill-warn:hover { background: rgba(245,158,11,.1); }
+    .pill-crit { color: var(--crit); border-color: rgba(239,68,68,.3);  }
+    .pill-crit:hover { background: rgba(239,68,68,.1);  }
+
+    /* ── Autonomy bar ── */
+    .autonomy {
+      font-size: 13px; font-weight: 500;
+      background: var(--elevated); border-radius: 8px; padding: 8px 12px;
+      text-align: center; transition: color .2s;
+    }
+
+    /* ── Response ── */
+    .res-status { font-size: 13px; font-weight: 600; }
+    .res-body {
+      font-family: 'Courier New', monospace; font-size: 12px;
+      background: var(--elevated); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px; color: var(--muted);
+      white-space: pre-wrap; word-break: break-all;
+      max-height: 220px; overflow-y: auto; min-height: 36px;
+    }
+
+    /* ── Misc ── */
+    .actions  { display: flex; gap: 10px; }
+    .progress { font-size: 12px; color: var(--muted); text-align: center; min-height: 18px; }
+    .c-ok   { color: var(--ok);   }
+    .c-err  { color: var(--crit); }
+    .c-muted{ color: var(--muted);}
+    .hidden { display: none; }
+    .gps-status {
+      font-size: 12px; color: var(--muted);
+      background: var(--elevated); border-radius: 8px;
+      padding: 10px 12px; min-height: 36px;
+      display: flex; flex-direction: column; gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .gps-row { display: flex; align-items: center; gap: 8px; }
+    .gps-dot {
+      width: 8px; height: 8px; border-radius: 9999px;
+      background: var(--disabled); flex-shrink: 0; transition: background .3s;
+    }
+    .waypoint-list {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;
+    }
+    .wp {
+      font-size: 11px; padding: 3px 8px; border-radius: 4px;
+      background: var(--elevated); color: var(--disabled);
+      border: 1px solid var(--border); transition: all .2s;
+    }
+    .wp.active { color: var(--accent); border-color: rgba(99,102,241,.5); background: rgba(99,102,241,.08); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="logo">SM</div>
+      <div>
+        <div class="brand-name">Simón Movilidad</div>
+        <div class="brand-sub">Herramienta de ingesta de datos de prueba</div>
+      </div>
+    </div>
+    <div class="health">
+      <div class="health-dot" id="health-dot"></div>
+      <span id="health-label">Verificando…</span>
+    </div>
+  </header>
+
+  <!-- 1. Auth -->
+  <div class="card">
+    <div class="card-title">1 — Autenticación</div>
+    <div class="row col2">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="email" value="admin@simon.co">
+      </div>
+      <div class="field">
+        <label>Contraseña</label>
+        <input type="password" id="password" value="Admin1234!">
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button class="btn btn-primary" onclick="login()">Iniciar sesión</button>
+      <span id="auth-status" class="c-muted"></span>
+    </div>
+  </div>
+
+  <!-- 2. Create vehicle (admin only) -->
+  <div class="card hidden" id="create-vehicle-section">
+    <div class="card-title">2 — Crear vehículo <span style="color:var(--accent);font-size:10px;font-weight:400;text-transform:none;letter-spacing:0">(solo admin)</span></div>
+    <div class="row col2">
+      <div class="field">
+        <label>Nombre</label>
+        <input type="text" id="v-name" placeholder="Unidad 01">
+      </div>
+      <div class="field">
+        <label>Placa</label>
+        <input type="text" id="v-plate" placeholder="ABC-123">
+      </div>
+    </div>
+    <div class="row col2">
+      <div class="field">
+        <label>Device ID</label>
+        <input type="text" id="v-device" placeholder="DEV-XXXX-YYYY">
+      </div>
+      <div class="field">
+        <label>Capacidad del tanque (L)</label>
+        <input type="number" id="v-capacity" value="60" min="1">
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button class="btn btn-primary btn-sm" id="btn-create" onclick="createVehicle()">+ Crear vehículo</button>
+      <span id="create-status" class="c-muted" style="font-size:12px;"></span>
+    </div>
+  </div>
+
+  <!-- 3. Vehicles (multi-select) -->
+  <div class="card hidden" id="vehicles-section">
+    <div class="card-title">3 — Vehículos destino</div>
+    <div class="check-actions">
+      <button class="btn btn-ghost btn-sm" onclick="checkAll(true)">Seleccionar todos</button>
+      <button class="btn btn-ghost btn-sm" onclick="checkAll(false)">Ninguno</button>
+      <span class="check-count" id="check-count"></span>
+    </div>
+    <div class="vehicle-grid" id="vehicle-grid"></div>
+  </div>
+
+  <!-- 4. Sensor form -->
+  <div class="card hidden" id="sensor-section">
+    <div class="card-title">4 — Lectura del sensor</div>
+
+    <div>
+      <label style="display:block; margin-bottom:8px;">Escenario rápido</label>
+      <div class="presets">
+        <button class="pill pill-ok"   onclick="applyPreset('normal')">● Normal (4.6 h)</button>
+        <button class="pill pill-warn" onclick="applyPreset('preventiva')">● Preventiva (1.7 h)</button>
+        <button class="pill pill-crit" onclick="applyPreset('critica')">● Crítica (0.7 h)</button>
+      </div>
+    </div>
+
+    <div class="row col2">
+      <div class="field">
+        <label>Latitud</label>
+        <input type="number" id="lat" value="4.7110" step="0.001">
+      </div>
+      <div class="field">
+        <label>Longitud</label>
+        <input type="number" id="lng" value="-74.0721" step="0.001">
+      </div>
+    </div>
+
+    <div class="row col3">
+      <div class="field">
+        <label>Velocidad (km/h)</label>
+        <input type="number" id="speed" value="65" min="0">
+      </div>
+      <div class="field">
+        <label>Temperatura (°C)</label>
+        <input type="number" id="temp" value="82" min="0">
+      </div>
+      <div class="field">
+        <label>Combustible (L)</label>
+        <input type="number" id="fuel" value="55" min="0" oninput="updateAutonomy()">
+      </div>
+    </div>
+
+    <div class="row" style="grid-template-columns: 140px 1fr; align-items: end;">
+      <div class="field">
+        <label>Consumo (L/h)</label>
+        <input type="number" id="consumption" value="12" min="0.1" step="0.1" oninput="updateAutonomy()">
+      </div>
+      <div class="autonomy" id="autonomy">—</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-send" onclick="sendReading()" style="flex:1;">
+        Enviar a seleccionados
+      </button>
+      <button class="btn btn-ghost" id="btn-seq" onclick="runSequence()" title="Envía 5 lecturas con combustible descendente (55→8 L) cada 1.5 s">
+        Simular caída ▶
+      </button>
+    </div>
+    <div class="progress" id="progress"></div>
+  </div>
+
+  <!-- 5. GPS Simulation (multi-vehicle) -->
+  <div class="card hidden" id="gps-section">
+    <div class="card-title">5 — Simulación de movimiento GPS en tiempo real</div>
+
+    <div class="row col2">
+      <div class="field">
+        <label>Intervalo de envío</label>
+        <select id="gps-interval">
+          <option value="1000">Cada 1 segundo</option>
+          <option value="2000" selected>Cada 2 segundos</option>
+          <option value="3000">Cada 3 segundos</option>
+          <option value="5000">Cada 5 segundos</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Combustible inicial (L)</label>
+        <input type="number" id="gps-fuel-init" value="55" min="1" max="200">
+      </div>
+    </div>
+
+    <div>
+      <label style="display:block; margin-bottom:8px;">Ruta (Bogotá D.C.)</label>
+      <div class="waypoint-list" id="waypoint-list"></div>
+    </div>
+
+    <div class="gps-status" id="gps-status">
+      <div class="gps-row">
+        <div class="gps-dot" id="gps-dot"></div>
+        <span id="gps-label">Listo. Selecciona vehículos y presiona Iniciar.</span>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-gps" onclick="toggleGps()" style="width:100%;">
+      ▶ Iniciar simulación
+    </button>
+  </div>
+
+  <!-- Response -->
+  <div class="card hidden" id="response-section">
+    <div class="card-title">Respuesta</div>
+    <div id="res-status" class="res-status"></div>
+    <div id="res-body"   class="res-body"></div>
+  </div>
+
+</div>
+<script>
+  const API = 'http://localhost:8000';
+  let token    = null;
+  let vehicles = []; // lista completa cargada del backend
+
+  // ── Health ────────────────────────────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`);
+      setHealth(r.ok);
+    } catch { setHealth(false); }
+  }
+  function setHealth(ok) {
+    $('health-dot').style.background = ok ? '#22C55E' : '#EF4444';
+    $('health-label').textContent     = ok ? 'Backend conectado' : 'Backend no disponible';
+  }
+
+  // ── Login ─────────────────────────────────────────────────────────────────
+  async function login() {
+    const email    = $('email').value.trim();
+    const password = $('password').value;
+    setAuth('c-muted', 'Autenticando…');
+    try {
+      const r = await fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        setAuth('c-err', '✗ ' + (d.detail ?? 'Credenciales inválidas'));
+        return;
+      }
+      const d = await r.json();
+      token = d.access_token;
+      setAuth('c-ok', `✓ Sesión iniciada como ${email}`);
+      loadVehicles();
+    } catch {
+      setAuth('c-err', '✗ No se pudo conectar. Verifica que el backend esté corriendo.');
+    }
+  }
+  function setAuth(cls, msg) {
+    const el = $('auth-status');
+    el.className  = cls;
+    el.textContent = msg;
+  }
+
+  // ── Create vehicle ────────────────────────────────────────────────────────
+  async function createVehicle() {
+    if (!token) { alert('Inicia sesión primero.'); return; }
+    const name     = $('v-name').value.trim();
+    const plate    = $('v-plate').value.trim();
+    const deviceId = $('v-device').value.trim();
+    const capacity = parseFloat($('v-capacity').value) || 60;
+    if (!name || !plate || !deviceId) {
+      $('create-status').className  = 'c-err';
+      $('create-status').textContent = '✗ Nombre, placa y device ID son requeridos.';
+      return;
+    }
+    $('btn-create').disabled      = true;
+    $('create-status').className  = 'c-muted';
+    $('create-status').textContent = 'Creando…';
+    try {
+      const r = await fetch(`${API}/vehicles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ name, plate, device_id: deviceId, fuel_capacity_liters: capacity }),
+      });
+      const d = await r.json();
+      if (r.status === 201) {
+        $('create-status').className  = 'c-ok';
+        $('create-status').textContent = `✓ ${d.name} creado (ID: ${String(d.id).slice(0,8)}…)`;
+        // Limpiar campos y recargar lista
+        $('v-name').value = ''; $('v-plate').value = ''; $('v-device').value = '';
+        await loadVehicles();
+      } else {
+        $('create-status').className  = 'c-err';
+        $('create-status').textContent = '✗ ' + (d.detail ?? r.statusText);
+      }
+    } catch {
+      $('create-status').className  = 'c-err';
+      $('create-status').textContent = '✗ Error de red';
+    }
+    $('btn-create').disabled = false;
+  }
+
+  // ── Vehicles ──────────────────────────────────────────────────────────────
+  async function loadVehicles() {
+    try {
+      const r   = await fetch(`${API}/vehicles`, { headers: { 'Authorization': `Bearer ${token}` } });
+      vehicles  = await r.json();
+      const grid = $('vehicle-grid');
+      grid.innerHTML = '';
+
+      if (vehicles.length === 0) {
+        grid.innerHTML = '<span style="color:var(--muted);font-size:13px">Sin vehículos — créalos primero en /docs</span>';
+      } else {
+        vehicles.forEach(v => {
+          const row = document.createElement('label');
+          row.className = 'vehicle-check';
+          row.innerHTML = `
+            <input type="checkbox" id="chk-${v.id}" value="${v.id}">
+            <div style="flex:1">
+              <div class="vehicle-check-name">${v.name}</div>
+              <div class="vehicle-check-sub">${v.plate} · ${v.device_id}</div>
+            </div>
+          `;
+          row.querySelector('input').addEventListener('change', function() {
+            row.classList.toggle('checked', this.checked);
+            updateCheckCount();
+          });
+          grid.appendChild(row);
+        });
+        // Seleccionar el primero por defecto
+        const first = grid.querySelector('input[type=checkbox]');
+        if (first) { first.checked = true; first.closest('.vehicle-check').classList.add('checked'); }
+      }
+      updateCheckCount();
+      show('create-vehicle-section');
+      show('vehicles-section');
+      show('sensor-section');
+      show('gps-section');
+      updateAutonomy();
+      buildWaypointList();
+    } catch {
+      setAuth('c-err', '✗ Error cargando vehículos');
+    }
+  }
+
+  function getSelectedVehicles() {
+    return Array.from(document.querySelectorAll('#vehicle-grid input[type=checkbox]:checked'))
+      .map(el => el.value);
+  }
+
+  function checkAll(state) {
+    document.querySelectorAll('#vehicle-grid input[type=checkbox]').forEach(el => {
+      el.checked = state;
+      el.closest('.vehicle-check').classList.toggle('checked', state);
+    });
+    updateCheckCount();
+  }
+
+  function updateCheckCount() {
+    const selected = getSelectedVehicles().length;
+    const total    = vehicles.length;
+    $('check-count').textContent = selected > 0
+      ? `${selected} de ${total} seleccionado${selected > 1 ? 's' : ''}`
+      : 'Ninguno seleccionado';
+  }
+
+  // ── Presets ───────────────────────────────────────────────────────────────
+  const PRESETS = {
+    normal:     { fuel: 55, consumption: 12, speed: 65, temp: 82 },
+    preventiva: { fuel: 20, consumption: 12, speed: 45, temp: 88 },
+    critica:    { fuel: 8,  consumption: 12, speed: 30, temp: 95 },
+  };
+  function applyPreset(key) {
+    const p = PRESETS[key];
+    set('fuel', p.fuel); set('consumption', p.consumption);
+    set('speed', p.speed); set('temp', p.temp);
+    updateAutonomy();
+    // Los pills solo aplican valores — el envío se hace con "Enviar a seleccionados"
+  }
+  function updateAutonomy() {
+    const fuel  = parseFloat($('fuel').value)        || 0;
+    const cons  = parseFloat($('consumption').value) || 1;
+    const hours = fuel / cons;
+    const level = hours < 1 ? 'CRÍTICA' : hours < 2 ? 'PREVENTIVA' : 'NORMAL';
+    const color = hours < 1 ? '#EF4444' : hours < 2 ? '#F59E0B'    : '#22C55E';
+    const el = $('autonomy');
+    el.textContent = `${hours.toFixed(2)} h de autonomía → ${level}`;
+    el.style.color = color;
+  }
+
+  // ── Send a un vehículo específico ─────────────────────────────────────────
+  async function sendReadingForVehicle(vehicleId, lat, lng, speed, fuel, temp, consumption) {
+    return fetch(`${API}/sensors/ingest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({
+        vehicle_id:           vehicleId,
+        latitude:             parseFloat(lat),
+        longitude:            parseFloat(lng),
+        speed_kmh:            parseFloat(speed),
+        fuel_level_liters:    parseFloat(fuel),
+        temperature_celsius:  parseFloat(temp),
+        consumption_rate_lph: parseFloat(consumption),
+        recorded_at:          new Date().toISOString(),
+      }),
+    });
+  }
+
+  // ── Send — todos los seleccionados ────────────────────────────────────────
+  async function sendReading() {
+    if (!token) { alert('Inicia sesión primero.'); return; }
+    const selected = getSelectedVehicles();
+    if (selected.length === 0) { alert('Selecciona al menos un vehículo.'); return; }
+
+    showResponse('Enviando…', '', '#8B90A8');
+    try {
+      const results = await Promise.all(selected.map(vid =>
+        sendReadingForVehicle(
+          vid,
+          $('lat').value, $('lng').value,
+          $('speed').value, $('fuel').value,
+          $('temp').value, $('consumption').value
+        ).then(async r => ({ vid, status: r.status, body: await r.json().catch(() => ({})) }))
+      ));
+      const ok  = results.filter(r => r.status === 201);
+      const err = results.filter(r => r.status !== 201);
+      showResponse(
+        `${ok.length}/${results.length} enviados correctamente`,
+        results.map(r => `[${r.vid.slice(0,8)}…] ${r.status}: ${JSON.stringify(r.body?.prediction ?? r.body, null, 2)}`).join('\n\n'),
+        err.length === 0 ? '#22C55E' : '#F59E0B',
+      );
+    } catch (e) {
+      showResponse('Error de red', String(e), '#EF4444');
+    }
+  }
+
+  // ── Sequence: caída de combustible para todos los seleccionados ───────────
+  async function runSequence() {
+    if (!token) { alert('Login requerido.'); return; }
+    const selected = getSelectedVehicles();
+    if (selected.length === 0) { alert('Selecciona al menos un vehículo.'); return; }
+
+    const steps = [55, 40, 26, 15, 8];
+    setBtns(true);
+    for (let i = 0; i < steps.length; i++) {
+      set('fuel', steps[i]);
+      updateAutonomy();
+      setProgress(`Lectura ${i + 1}/${steps.length} — ${steps[i]} L → ${selected.length} vehículo(s)…`);
+      await sendReading();
+      if (i < steps.length - 1) await sleep(1500);
+    }
+    setProgress(`✓ Secuencia completa en ${selected.length} vehículo(s). Última lectura (8 L) generó alerta crítica.`);
+    setBtns(false);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  const $    = id  => document.getElementById(id);
+  const set  = (id, v) => { $(id).value = v; };
+  const show = id => { $(id).classList.remove('hidden'); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function showResponse(status, body, color) {
+    show('response-section');
+    $('res-status').textContent = status;
+    $('res-status').style.color = color;
+    $('res-body').textContent   = body;
+  }
+  function setProgress(msg) { $('progress').textContent = msg; }
+  function setBtns(disabled) {
+    $('btn-send').disabled = disabled;
+    $('btn-seq').disabled  = disabled;
+  }
+
+  // ── GPS simulation — multi-vehicle ────────────────────────────────────────
+  const GPS_ROUTE = [
+    { lat: 4.7110, lng: -74.0721, speed: 45, name: 'Univ. Nacional'  },
+    { lat: 4.7165, lng: -74.0660, speed: 62, name: 'Chapinero'       },
+    { lat: 4.7240, lng: -74.0595, speed: 58, name: 'Usaquén'         },
+    { lat: 4.7315, lng: -74.0650, speed: 50, name: 'Santa Bárbara'   },
+    { lat: 4.7280, lng: -74.0770, speed: 68, name: 'Suba'            },
+    { lat: 4.7195, lng: -74.0855, speed: 55, name: 'Engativá'        },
+    { lat: 4.7105, lng: -74.0815, speed: 48, name: 'Fontibón'        },
+    { lat: 4.7045, lng: -74.0725, speed: 52, name: 'Kennedy'         },
+  ];
+  const STEPS = 8;
+
+  let gpsTimer   = null;
+  let gpsInFlight = false;
+  let gpsSims     = {}; // { vehicleId: { wp, step, fuelNow } }
+
+  function buildWaypointList() {
+    $('waypoint-list').innerHTML = GPS_ROUTE.map((wp, i) =>
+      `<span class="wp" id="wp-${i}">${wp.name}</span>`
+    ).join('');
+    markWaypoint(0);
+  }
+
+  function markWaypoint(idx) {
+    GPS_ROUTE.forEach((_, i) => {
+      const el = $(`wp-${i}`);
+      if (el) el.className = 'wp' + (i === idx ? ' active' : '');
+    });
+  }
+
+  function toggleGps() {
+    gpsTimer ? stopGps() : startGps();
+  }
+
+  function startGps() {
+    if (!token) { alert('Inicia sesión primero.'); return; }
+    const selected = getSelectedVehicles();
+    if (selected.length === 0) { alert('Selecciona al menos un vehículo.'); return; }
+
+    const fuelInit = parseFloat($('gps-fuel-init').value) || 55;
+
+    // Cada vehículo arranca en un punto distinto de la ruta (offset)
+    gpsSims = {};
+    selected.forEach((vid, i) => {
+      gpsSims[vid] = {
+        wp:      (i * Math.floor(GPS_ROUTE.length / selected.length)) % GPS_ROUTE.length,
+        step:    0,
+        fuelNow: fuelInit,
+      };
+    });
+
+    const ms = parseInt($('gps-interval').value);
+    gpsTimer = setInterval(gpsTickMulti, ms);
+    $('btn-gps').textContent = '⏹ Detener simulación';
+    $('btn-gps').className   = 'btn btn-ghost';
+    $('gps-dot').style.background = '#6366F1';
+    $('gps-label').textContent    = `Simulando ${selected.length} vehículo(s)…`;
+  }
+
+  function stopGps() {
+    clearInterval(gpsTimer);
+    gpsTimer = null;
+    gpsSims  = {};
+    $('btn-gps').textContent = '▶ Iniciar simulación';
+    $('btn-gps').className   = 'btn btn-primary';
+    $('gps-dot').style.background = 'var(--disabled)';
+    $('gps-label').textContent    = 'Simulación detenida.';
+  }
+
+  async function gpsTickMulti() {
+    if (Object.keys(gpsSims).length === 0) return;
+    if (gpsInFlight) return;
+    gpsInFlight = true;
+
+    try {
+      const secs = parseInt($('gps-interval').value) / 1000;
+      const lph  = parseFloat($('consumption').value) || 12;
+
+      const promises = Object.entries(gpsSims).map(([vid, sim]) => {
+        const from  = GPS_ROUTE[sim.wp];
+        const toIdx = (sim.wp + 1) % GPS_ROUTE.length;
+        const to    = GPS_ROUTE[toIdx];
+        const t     = sim.step / STEPS;
+
+        const lat   = from.lat   + (to.lat   - from.lat)   * t;
+        const lng   = from.lng   + (to.lng   - from.lng)   * t;
+        const speed = from.speed + (to.speed - from.speed) * t;
+
+        sim.fuelNow = Math.max(0, sim.fuelNow - (lph / 3600) * secs);
+
+        sim.step++;
+        if (sim.step >= STEPS) {
+          sim.step = 0;
+          sim.wp   = toIdx;
+          markWaypoint(sim.wp);
+        }
+
+        return sendReadingForVehicle(
+          vid, lat, lng, speed, sim.fuelNow,
+          $('temp').value, $('consumption').value
+        ).then(async r => {
+          const d = r.ok ? await r.json().catch(() => ({})) : {};
+          return { vid, lat, lng, fuel: sim.fuelNow, speed, autonomy: d.prediction?.autonomy_hours };
+        });
+      });
+
+      const results = await Promise.all(promises);
+
+      // Actualizar barra de estado con resumen de todos los vehículos
+      const summary = results.map(r => {
+        const name = (vehicles.find(v => v.id === r.vid) || {}).name || r.vid.slice(0,8);
+        const aut  = r.autonomy != null ? ` · ${r.autonomy.toFixed(1)}h` : '';
+        return `${name}: ${r.fuel.toFixed(1)}L${aut}`;
+      }).join('   |   ');
+      $('gps-label').textContent = summary;
+
+      // Refleja posición del primer vehículo en el formulario de lectura única
+      if (results.length > 0) {
+        set('lat',   results[0].lat.toFixed(5));
+        set('lng',   results[0].lng.toFixed(5));
+        set('speed', results[0].speed.toFixed(1));
+        set('fuel',  results[0].fuel.toFixed(1));
+        updateAutonomy();
+      }
+    } finally {
+      gpsInFlight = false;
+    }
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  checkHealth();
+  setInterval(checkHealth, 8000);
+  updateAutonomy();
+</script>
+</body>
+</html>
