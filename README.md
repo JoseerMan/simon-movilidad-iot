@@ -37,7 +37,7 @@ Permite ingestión de datos de sensores GPS/combustible/temperatura, visualizaci
 
 ```bash
 git clone https://github.com/JoseerMan/simon-movilidad-iot
-cd simon-movilidad-iot-gps
+cd simon-movilidad-iot
 
 cp .env.example .env          # sin cambios funciona en local
 
